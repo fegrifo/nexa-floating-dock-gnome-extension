@@ -27,6 +27,7 @@ const ACTION_RIGHT = 'floating-dock-action-right-click';
 const LONG_PRESS = 'floating-dock-long-press-enabled';
 const LANGUAGE = 'floating-dock-language';
 const OPEN_MODE = 'floating-dock-open-mode';
+const PANEL_MODE = 'floating-dock-panel-mode';
 
 const OPEN_MODES = [
     { id: 'double-click', key: 'open_mode_double' },
@@ -335,6 +336,13 @@ export default class FloatingDockPrefs extends ExtensionPreferences {
         const behaviorGroup = new Adw.PreferencesGroup({
             title: t('group_behavior'),
         });
+
+        const panelModeSwitch = new Adw.SwitchRow({
+            title: t('panel_mode_title'),
+            subtitle: t('panel_mode_sub'),
+        });
+        settings.bind(PANEL_MODE, panelModeSwitch, 'active', Gio.SettingsBindFlags.DEFAULT);
+        behaviorGroup.add(panelModeSwitch);
 
         const currentLang = settings.get_string(LANGUAGE);
         const langIdx = Math.max(0, LANGUAGE_OPTIONS.findIndex(l => l.id === currentLang));

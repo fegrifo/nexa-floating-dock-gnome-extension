@@ -14,6 +14,7 @@ const HOTKEY = 'floating-dock-hotkey';
 const DIRECTION = 'floating-dock-direction';
 const ICON_SIZE = 'floating-dock-icon-size';
 const ICON_FILE = 'floating-dock-icon-file';
+const PANEL_MODE = 'floating-dock-panel-mode';
 
 
 class FloatDock {
@@ -39,6 +40,11 @@ class FloatDock {
             this.dockBox = new DockBox(params);
         });
 
+        this.panelModeID = this._gsettings.connect("changed::" + PANEL_MODE, () => {
+            this.dockBox.destroy();
+            this.dockBox = new DockBox(params);
+        });
+
         this._addKeybinding();
     }
 
@@ -56,6 +62,7 @@ class FloatDock {
     destroy() {
         this._gsettings.disconnect(this.directionID);
         this._gsettings.disconnect(this.iconsizeID);
+        this._gsettings.disconnect(this.panelModeID);
         Main.wm.removeKeybinding(HOTKEY);
         this.dockBox.destroy();
     }

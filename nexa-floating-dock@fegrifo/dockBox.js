@@ -33,6 +33,7 @@ const ACTION_DOUBLE = 'floating-dock-action-double-click';
 const ACTION_RIGHT = 'floating-dock-action-right-click';
 const LONG_PRESS = 'floating-dock-long-press-enabled';
 const OPEN_MODE = 'floating-dock-open-mode';
+const PANEL_MODE = 'floating-dock-panel-mode';
 const LONG_PRESS_DELAY = 500;
 const HOVER_LEAVE_DELAY = 3000;
 const HOVER_CLICK_OUTSIDE_DELAY = 1000;
@@ -58,17 +59,20 @@ export const DockBox = GObject.registerClass({
         this.iconSize = params.iconSize;
         this.direction = params.direction;
         this.dir = params.dir;
+        this._panelMode = this.settings.get_boolean(PANEL_MODE);
 
         this._mainButton = new MainButton(params.iconSize, params.settings, params.dir);
-        this._mainButton._delegate = this;
-        this._draggable = DND.makeDraggable(this._mainButton,
-                                            { restoreOnSuccess: false,
-                                              manualMode: false,
-                                              dragActorMaxSize: WINDOW_DND_SIZE,
-                                              dragActorOpacity: DRAGGING_WINDOW_OPACITY });
-        this._draggable.connect('drag-begin', this._onDragBegin.bind(this));
-        this._draggable.connect('drag-cancelled', this._onDragCancelled.bind(this));
-        this._draggable.connect('drag-end', this._onDragEnd.bind(this));
+        if (!this._panelMode) {
+            this._mainButton._delegate = this;
+            this._draggable = DND.makeDraggable(this._mainButton,
+                                                { restoreOnSuccess: false,
+                                                  manualMode: false,
+                                                  dragActorMaxSize: WINDOW_DND_SIZE,
+                                                  dragActorOpacity: DRAGGING_WINDOW_OPACITY });
+            this._draggable.connect('drag-begin', this._onDragBegin.bind(this));
+            this._draggable.connect('drag-cancelled', this._onDragCancelled.bind(this));
+            this._draggable.connect('drag-end', this._onDragEnd.bind(this));
+        }
 
         this._mainButton.connect('clicked', this._mainButtonClicked.bind(this));
         this._mainButton.connect('button-press-event', this._mainButtonPress.bind(this));
@@ -95,7 +99,7 @@ export const DockBox = GObject.registerClass({
         Main.layoutManager.addChrome(this._label);
 
         this._keepOpen = this.settings.get_boolean(KEEP_OPEN);
-        this._showApp = this._keepOpen;
+        this._showApp = this._panelMode ? true : this._keepOpen;
 
         this._vimMode = false;
         this._inDrag = false;
@@ -125,14 +129,17 @@ export const DockBox = GObject.registerClass({
         this._applyAppearance();
         this.add_child(this._bg);
 
-        let isVertical = (this.direction == St.Side.TOP || this.direction == St.Side.BOTTOM);
+        let isVertical = !this._panelMode && (this.direction == St.Side.TOP || this.direction == St.Side.BOTTOM);
         this._content = new St.BoxLayout({
             orientation: isVertical ? Clutter.Orientation.VERTICAL : Clutter.Orientation.HORIZONTAL,
+            x_align: this._panelMode ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.START,
+            x_expand: true,
         });
         this.add_child(this._content);
 
-        this._box = new ItemBox(this.direction);
-        if (this.direction == St.Side.LEFT || this.direction == St.Side.TOP) {
+        let effectiveDir = this._panelMode ? St.Side.LEFT : this.direction;
+        this._box = new ItemBox(effectiveDir);
+        if (effectiveDir == St.Side.LEFT || effectiveDir == St.Side.TOP) {
             this._content.add_child(this._box);
             this._content.add_child(this._mainButton);
         } else {
@@ -162,7 +169,10 @@ export const DockBox = GObject.registerClass({
             b.connect('clicked', () => this._detachOutsideClick());
         });
 
-        Main.layoutManager.addChrome(this, { trackFullscreen: true });
+        Main.layoutManager.addChrome(this, {
+            affectsStruts: this._panelMode,
+            trackFullscreen: true,
+        });
 
         this.set_position(this._mainButtonX, this._mainButtonY);
         this._monitorChanged();
@@ -476,6 +486,8 @@ export const DockBox = GObject.registerClass({
             Main.overview.show(2);
         } else if (action === 'toggle-dock') {
             this._closeAroundMenu(false);
+            if (this._panelMode)
+                return;
             this._showApp = !this._showApp;
             this.settings.set_boolean(KEEP_OPEN, this._showApp);
             this._showDock(true);
@@ -489,7 +501,7 @@ export const DockBox = GObject.registerClass({
             this._closeAroundMenu(true);
         } else {
             this._wasExpandedBeforePopup = this._showApp;
-            if (this._showApp) {
+            if (this._showApp && !this._panelMode) {
                 this._showApp = false;
                 this._showDock(false);
             }
@@ -577,7 +589,7 @@ export const DockBox = GObject.registerClass({
     }
 
     _onMainButtonHoverChanged() {
-        if (this.settings.get_string(OPEN_MODE) !== 'hover')
+        if (this._panelMode || this.settings.get_string(OPEN_MODE) !== 'hover')
             return;
         if (this._mainButton.hover) {
             this._cancelHoverTimers();
@@ -590,7 +602,7 @@ export const DockBox = GObject.registerClass({
     }
 
     _onDockHoverChanged() {
-        if (this.settings.get_string(OPEN_MODE) !== 'hover')
+        if (this._panelMode || this.settings.get_string(OPEN_MODE) !== 'hover')
             return;
         if (this.hover) {
             this._cancelHoverTimers();
@@ -748,7 +760,7 @@ export const DockBox = GObject.registerClass({
             if (!this._mainButton)
                 return GLib.SOURCE_REMOVE;
 
-            if (this._mainButtonX >= 0 && this._mainButtonY >= 0)
+            if (this._mainButtonX >= 0 && this._mainButtonY >= 0 && !this._panelMode)
                 this._savePosition();
 
             return GLib.SOURCE_REMOVE;
@@ -851,11 +863,29 @@ export const DockBox = GObject.registerClass({
         box.set_origin(x, y);
     }
 
+    vfunc_get_preferred_width(forHeight) {
+        if (this._panelMode) {
+            let monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
+            let w = monitor ? Math.max(100, monitor.width - 8) : 800;
+            return [w, w];
+        }
+        return super.vfunc_get_preferred_width(forHeight);
+    }
+
     vfunc_allocate(box) {
         super.vfunc_allocate(box);
 
         let boxWidth = box.x2 - box.x1;
         let boxHeight = box.y2 - box.y1;
+
+        if (this._panelMode) {
+            let monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
+            let x = monitor ? monitor.x + 4 : 4;
+            let y = monitor ? monitor.y + monitor.height - boxHeight - 4 : box.y1;
+            box.set_origin(x, y);
+            this.set_allocation(box);
+            return;
+        }
 
         let mainButtonBox = this._mainButton.get_allocation_box();
         let mainButtonWidth = mainButtonBox.x2 - mainButtonBox.x1;

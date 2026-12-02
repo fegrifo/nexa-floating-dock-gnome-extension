@@ -82,6 +82,8 @@ const TRANSLATIONS = {
 
         // Behavior & Apps
         group_behavior: 'Behavior',
+        panel_mode_title: 'Fixed Bottom Panel Mode',
+        panel_mode_sub: 'Pin dock at the bottom (4px margin) and reserve space from windows',
         language_title: 'Language',
         language_sub: 'Language for settings and radial menu tooltips',
         direction_title: 'Expand Direction',
@@ -180,6 +182,8 @@ const TRANSLATIONS = {
 
         // Behavior & Apps
         group_behavior: 'Comportamento',
+        panel_mode_title: 'Modo Painel Fixo Inferior',
+        panel_mode_sub: 'Fixa a barra embaixo (margem de 4px) e reserva espaço para as janelas não cobrirem',
         language_title: 'Idioma',
         language_sub: 'Idioma das configurações e das legendas da roleta',
         direction_title: 'Direção de Expansão',
@@ -278,6 +282,8 @@ const TRANSLATIONS = {
 
         // Behavior & Apps
         group_behavior: 'Comportamiento',
+        panel_mode_title: 'Modo Panel Fijo Inferior',
+        panel_mode_sub: 'Fija la barra abajo (margen de 4px) y reserva espacio para las ventanas',
         language_title: 'Idioma',
         language_sub: 'Idioma de la configuración y de las etiquetas del menú radial',
         direction_title: 'Dirección de Expansión',

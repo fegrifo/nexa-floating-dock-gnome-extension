@@ -116,5 +116,9 @@
       <default>'double-click'</default>
       <summary>How to expand the dock (double-click or hover)</summary>
     </key>
+    <key name="floating-dock-panel-mode" type="b">
+      <default>false</default>
+      <summary>Fixed bottom panel mode reserving screen space (4px margin)</summary>
+    </key>
   </schema>
 </schemalist>
