@@ -60,6 +60,8 @@ export const DockBox = GObject.registerClass({
         this.direction = params.direction;
         this.dir = params.dir;
         this._panelMode = this.settings.get_boolean(PANEL_MODE);
+        if (this._panelMode)
+            this.set_style('padding: 0px 4px 4px 4px;');
 
         this._mainButton = new MainButton(params.iconSize, params.settings, params.dir);
         if (!this._panelMode) {
@@ -173,6 +175,8 @@ export const DockBox = GObject.registerClass({
             affectsStruts: this._panelMode,
             trackFullscreen: true,
         });
+        if (this._panelMode)
+            Main.layoutManager._queueUpdateRegions();
 
         this.set_position(this._mainButtonX, this._mainButtonY);
         this._monitorChanged();
@@ -866,7 +870,7 @@ export const DockBox = GObject.registerClass({
     vfunc_get_preferred_width(forHeight) {
         if (this._panelMode) {
             let monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
-            let w = monitor ? Math.max(100, monitor.width - 8) : 800;
+            let w = monitor ? monitor.width : 800;
             return [w, w];
         }
         return super.vfunc_get_preferred_width(forHeight);
@@ -880,8 +884,8 @@ export const DockBox = GObject.registerClass({
 
         if (this._panelMode) {
             let monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
-            let x = monitor ? monitor.x + 4 : 4;
-            let y = monitor ? monitor.y + monitor.height - boxHeight - 4 : box.y1;
+            let x = monitor ? monitor.x : 0;
+            let y = monitor ? monitor.y + monitor.height - boxHeight : box.y1;
             box.set_origin(x, y);
             this.set_allocation(box);
             return;
