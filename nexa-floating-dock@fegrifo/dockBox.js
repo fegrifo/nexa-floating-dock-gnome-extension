@@ -139,7 +139,9 @@ export const DockBox = GObject.registerClass({
         });
         this.add_child(this._content);
 
-        let effectiveDir = this._panelMode ? St.Side.LEFT : this.direction;
+        let effectiveDir = this._panelMode
+            ? (this.direction == St.Side.RIGHT ? St.Side.RIGHT : St.Side.LEFT)
+            : this.direction;
         this._box = new ItemBox(effectiveDir);
         if (effectiveDir == St.Side.LEFT || effectiveDir == St.Side.TOP) {
             this._content.add_child(this._box);
@@ -346,6 +348,7 @@ export const DockBox = GObject.registerClass({
             });
             item.button.connect('activate-window', this._activateWindow.bind(this));
             item.button.connect('hover-redraw', () => this._bg.queue_redraw());
+            this._makeAppDraggable(item);
             item.button.connect('in-preview', (button, state) => {
                 this._inPreviewMode = state;
                 if (state)
@@ -376,6 +379,7 @@ export const DockBox = GObject.registerClass({
             });
             item.button.connect('activate-window', this._activateWindow.bind(this));
             item.button.connect('hover-redraw', () => this._bg.queue_redraw());
+            this._makeAppDraggable(item);
             item.button.connect('in-preview', (button, state) => {
                 this._inPreviewMode = state;
                 if (state)
@@ -405,6 +409,7 @@ export const DockBox = GObject.registerClass({
             });
             item.button.connect('activate-window', this._activateWindow.bind(this));
             item.button.connect('hover-redraw', () => this._bg.queue_redraw());
+            this._makeAppDraggable(item);
             item.button.connect('in-preview', (button, state) => {
                 this._inPreviewMode = state;
                 if (state)
@@ -413,6 +418,51 @@ export const DockBox = GObject.registerClass({
 
             this._box.add_child(item);
         }
+    }
+
+    _makeAppDraggable(item) {
+        const appId = item.app.get_id();
+        item.button._delegate = {
+            getDragActor: () => item.app.create_icon_texture(this.iconSize),
+            getDragActorSource: () => item.button,
+            acceptDrop: () => true,
+        };
+        const draggable = DND.makeDraggable(item.button, {
+            restoreOnSuccess: false,
+            manualMode: false,
+            dragActorMaxSize: this.iconSize,
+        });
+        const finishReorder = () => {
+            let [px, py] = global.get_pointer();
+            let children = this._box.get_children();
+            let isVert = !this._panelMode && (this.direction == St.Side.TOP || this.direction == St.Side.BOTTOM);
+            let targetIdx = 0;
+            for (let i = 0; i < children.length; i++) {
+                let [cx, cy] = children[i].get_transformed_position();
+                let [cw, ch] = children[i].get_size();
+                let center = isVert ? (cy + ch / 2) : (cx + cw / 2);
+                let pointer = isVert ? py : px;
+                if (pointer > center)
+                    targetIdx = i;
+            }
+            if (this._useFavorites && AppFavorites.getAppFavorites().isFavorite(appId)) {
+                let favIds = AppFavorites.getAppFavorites().getFavorites().map(a => a.get_id());
+                let maxFavIdx = Math.max(0, favIds.length - 1);
+                let clampedIdx = Math.min(targetIdx, maxFavIdx);
+                if (favIds.indexOf(appId) !== clampedIdx)
+                    AppFavorites.getAppFavorites().moveFavoriteToPos(appId, clampedIdx);
+            } else if (!this._useFavorites) {
+                let idx = this._userApps.indexOf(appId);
+                if (idx >= 0) {
+                    this._userApps.splice(idx, 1);
+                    let clampedIdx = Math.min(targetIdx, this._userApps.length);
+                    this._userApps.splice(clampedIdx, 0, appId);
+                    this.settings.set_string(APP_LIST, this._userApps.join(';'));
+                }
+            }
+        };
+        draggable.connect('drag-end', finishReorder);
+        draggable.connect('drag-cancelled', finishReorder);
     }
 
     _addApplicationButton() {
@@ -505,7 +555,7 @@ export const DockBox = GObject.registerClass({
             this._closeAroundMenu(true);
         } else {
             this._wasExpandedBeforePopup = this._showApp;
-            if (this._showApp && !this._panelMode) {
+            if (this._showApp && !this._panelMode && !this._keepOpen) {
                 this._showApp = false;
                 this._showDock(false);
             }

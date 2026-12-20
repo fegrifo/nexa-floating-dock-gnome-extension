@@ -73,16 +73,11 @@ class AroundButtonManager extends St.Widget {
         this.showAroundButton = false;
 
         this._aroundButtons = [];
-        for (let i = 0; i < SYSTEM_ACTIONS.length; i++) {
-            this._aroundButtons[i] = this.createButton(SYSTEM_ACTIONS[i], i);
-        }
-        if (!this._panelMode) {
-            for (let i = 0; i < DIRECTION.length; i++) {
-                this._aroundButtons[i + DIRECTION.length] =
-                    this.createButton(DIRECTION[i], i + DIRECTION.length);
-                if ((i + SYSTEM_ACTIONS.length) == 7)
-                    break;
-            }
+        let items = this._panelMode
+            ? [...SYSTEM_ACTIONS, 'left', 'right']
+            : [...SYSTEM_ACTIONS, ...DIRECTION];
+        for (let i = 0; i < items.length && i < 8; i++) {
+            this._aroundButtons[i] = this.createButton(items[i], i, items.length);
         }
         //this._userApps = (this._gsettings.get_string(APP_LIST)).split(';');
         //for (let i = 0; i < this._userApps.length; i++) {
@@ -101,9 +96,9 @@ class AroundButtonManager extends St.Widget {
         });
     }
 
-    createButton(id, number) {
+    createButton(id, number, rowCount = 8) {
         let accentColor = this._gsettings.get_string(ACCENT_COLOR);
-        let button = new AroundButton(id, number, this.iconSize, this._mainButton, this._dir, accentColor, this._gsettings, this._panelMode);
+        let button = new AroundButton(id, number, this.iconSize, this._mainButton, this._dir, accentColor, this._gsettings, this._panelMode, rowCount);
 
         button.hide();
         button.connect('animation-complete', this.hideWidget.bind(this));
@@ -179,7 +174,7 @@ const AroundButton = GObject.registerClass({
         'direction-changed': { param_types: [GObject.TYPE_STRING] },
     },
 }, class AroundButton extends St.Button {
-    _init(id, number, iconSize, mainButton, dir, accentColor = '#ffffff', settings = null, panelMode = false) {
+    _init(id, number, iconSize, mainButton, dir, accentColor = '#ffffff', settings = null, panelMode = false, rowCount = 8) {
         super._init({ name: 'floating-dock-around-button',
                       x_align: Clutter.ActorAlign.CENTER,
                       y_align: Clutter.ActorAlign.CENTER,
@@ -197,6 +192,7 @@ const AroundButton = GObject.registerClass({
         this.mainButton = mainButton;
         this._settings = settings;
         this._panelMode = panelMode;
+        this._rowCount = rowCount;
         this._symbolicIcon = null;
         this.set_pivot_point(0.5, 0.5);
         this.scale = 0.8;
@@ -246,7 +242,7 @@ const AroundButton = GObject.registerClass({
         let [, btnW] = this.get_preferred_width(-1);
         let [, btnH] = this.get_preferred_height(-1);
         let spacing = btnW + 8;
-        let totalWidth = (SYSTEM_ACTIONS.length - 1) * spacing + btnW;
+        let totalWidth = (this._rowCount - 1) * spacing + btnW;
         let startX = box.x1 + (box.x2 - box.x1 - totalWidth) / 2;
 
         let monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
